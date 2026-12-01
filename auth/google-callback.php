@@ -2,7 +2,6 @@
 require_once(__DIR__ . '/../config/config.php');
 
 // 1. Verify the state to prevent CSRF
-
 if (empty($_GET['state']) || empty($_SESSION['oauth_state']) ||
     !hash_equals($_SESSION['oauth_state'], $_GET['state'])) {
     die('Invalid OAuth state.');
@@ -16,7 +15,6 @@ if (empty($_GET['code'])) {
 
 try {
     // 2. Exchange the code for a token
-
     $client = new Google\Client();
     $client->setClientId(GOOGLE_CLIENT_ID);
     $client->setClientSecret(GOOGLE_CLIENT_SECRET);
@@ -30,14 +28,12 @@ try {
     }
 
     // 3. Extract user info
-
     $googleId = $payload['sub'];
     $email    = $payload['email'];
     $name     = $payload['name'] ?? 'google_user';
     $avatar   = $payload['picture'] ?? null;
 
     // 4. Find existing user or link local account
-
     $stmt = $pdo->prepare('SELECT * FROM users WHERE user_google_id = ? LIMIT 1');
     $stmt->execute([$googleId]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -47,14 +43,19 @@ try {
         $stmt->execute([$email]);
         if ($user = $stmt->fetch(PDO::FETCH_ASSOC)) {
             // Link Google ID to existing local account
-
-            $pdo->prepare('UPDATE users SET user_google_id = ?, user_auth_provider = ?, user_avatar_url = ? WHERE user_id = ?')
-                ->execute([$googleId, 'google', $avatar, $user['user_id']]);
+            // We also update the password here if it's currently NULL
+            if (empty($user['user_password'])) {
+                $defaultPassword = password_hash('password123', PASSWORD_DEFAULT);
+                $pdo->prepare('UPDATE users SET user_google_id = ?, user_auth_provider = ?, user_avatar_url = ?, user_password = ? WHERE user_id = ?')
+                    ->execute([$googleId, 'google', $avatar, $defaultPassword, $user['user_id']]);
+            } else {
+                $pdo->prepare('UPDATE users SET user_google_id = ?, user_auth_provider = ?, user_avatar_url = ? WHERE user_id = ?')
+                    ->execute([$googleId, 'google', $avatar, $user['user_id']]);
+            }
         }
     }
 
     // 5. Create a new user if they don't exist
-
     if (!$user) {
         $base = preg_replace('/[^a-z0-9_]/', '', strtolower($name)) ?: 'guser';
         $base = substr($base, 0, 14);
@@ -67,7 +68,6 @@ try {
         }
 
         // Add default password hashed with BCRYPT
-
         $defaultPassword = password_hash('password123', PASSWORD_DEFAULT);
         
         $pdo->prepare(
@@ -83,7 +83,6 @@ try {
     if (!$user) throw new Exception('Failed to create user');
 
     // 6. Log the user in
-
     $_SESSION['user_id']       = (int)$user['user_id'];
     $_SESSION['user_email']    = $user['user_email'];
     $_SESSION['user_username'] = $user['user_username'];
@@ -93,13 +92,11 @@ try {
     logActivity($pdo, $_SESSION['user_id'], $_SESSION['user_email'], 'login', 'success_google');
 
     // 7. Redirect to the dashboard
-
     header('Location: ' . BASE_URL . '/app/' . $_SESSION['user_role'] . '/index.php');
     exit;
 
 } catch (Throwable $e) {
     // TEMPORARY DEBUGGING: Show error on screen instead of redirecting.
-
     echo "<h1>OAuth Error</h1>";
     echo "<p>" . htmlspecialchars($e->getMessage()) . "</p>";
     echo "<pre>" . htmlspecialchars($e->getTraceAsString()) . "</pre>";
