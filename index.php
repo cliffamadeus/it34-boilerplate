@@ -66,17 +66,31 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'){
 </head>
 <body>
 
-<form method="POST">
-    <label>Username or Email</label>
-    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>" >
-    <input type="text" name="login" required>
-    <br>
-    <br>
-    <label>Password</label>
-    <input type="password" name="password"required>
-    <br>
-    <button type="submit">Sign In</button>
-</form>
+<!-- Your existing form -->
+    <h1>User Login</h1>
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(generateCsrfToken()) ?>" >
+        <label> Username or email</label>
+        <input type="text" name="login" required>
+        <br>
+        <label>Password</label>
+        <input type="password" name="password" required>
+        <br>
+        <button type="submit">Sign In</button>
+    </form>
+
+    <!-- ADD THIS OUTSIDE THE FORM -->
+    <hr>
+    <a href="<?= BASE_URL ?>/auth/google-redirect.php"
+       style="display:inline-block;padding:10px 16px;background:#4285F4;color:#fff;
+              text-decoration:none;border-radius:4px;">
+        Sign in with Google
+    </a>
+
+    <!-- Show error if Google login failed -->
+    <?php if (($_GET['error'] ?? '') === 'oauth'): ?>
+        <p style="color:red;">Google sign-in failed. Please try again.</p>
+    <?php endif; ?>
 
 <?php if ($error !== ''): ?>
     <p>
